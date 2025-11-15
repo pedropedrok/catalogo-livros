@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catálogo Interativo para Educadores</title>
+    <!-- Chosen Palette: Calm Harmony (Tailwind Stone, Teal, Sky) -->
+    <!-- Application Structure Plan: Um dashboard interativo de biblioteca. A estrutura abandona a tabela linear por um layout de dashboard com três componentes principais: (1) Estatísticas-Chave (cards de resumo), (2) Visão Geral Temática (gráfico de barras horizontais Chart.js dos principais assuntos) e (3) Galeria de Livros Interativa (grid de cards). A interação central é a filtragem dupla: uma barra de pesquisa de texto livre e um dropdown de seleção de "Assunto" principal. Esta estrutura foi escolhida porque os usuários (educadores) provavelmente não querem ler uma tabela de 341 itens, mas sim explorar, filtrar e descobrir livros por tema ou autor. O fluxo é: Visão Geral -> Filtrar -> Explorar Detalhes nos cards. -->
+    <!-- Visualization & Content Choices: 1. Lista de 341 Livros (Relatório) -> Objetivo: Explorar/Filtrar -> Apresentação: Grade de Cards HTML/Tailwind responsiva -> Interação: Filtragem de texto (JS) e seleção de dropdown (JS) que atualizam a grade -> Justificativa: Muito superior a uma tabela em usabilidade e design responsivo. 2. Contagem por Assunto (Relatório) -> Objetivo: Informar distribuição temática -> Apresentação: Gráfico de Barras Horizontais Chart.js (Canvas) dos 15 principais assuntos (usando o primeiro assunto de cada entrada como categoria) -> Interação: Estático, serve como resumo visual do catálogo completo -> Justificativa: Agrega e visualiza rapidamente os 341 pontos de dados categóricos. 3. Estatísticas Gerais (Relatório) -> Objetivo: Informar escopo -> Apresentação: Cards de Estatística (HTML/Tailwind) -> Interação: Card "Livros Exibidos" atualiza com filtros (JS) -> Justificativa: Contextualiza a galeria filtrada. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 400px;
+            max-height: 50vh;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 450px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-800">
+
+    <div class="container mx-auto p-4 md:p-8">
+
+        <header class="mb-8">
+            <h1 class="text-4xl font-bold text-sky-800 mb-2">Catálogo Interativo para Educadores</h1>
+            <p class="text-lg text-stone-600">Explore, filtre e descubra títulos na sua lista de livros.</p>
+        </header>
+
+        <main>
+            <section id="dashboard" class="mb-8">
+                <h2 class="text-2xl font-semibold text-stone-700 mb-4">Visão Geral do Catálogo</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                    <div class="bg-white p-6 rounded-lg shadow-md border border-stone-200">
+                        <h3 class="text-sm font-semibold text-stone-500 uppercase">Total de Livros</h3>
+                        <p id="stat-total-books" class="text-4xl font-bold text-sky-700">0</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-md border border-stone-200">
+                        <h3 class="text-sm font-semibold text-stone-500 uppercase">Autores Únicos</h3>
+                        <p id="stat-total-authors" class="text-4xl font-bold text-sky-700">0</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-md border border-stone-200">
+                        <h3 class="text-sm font-semibold text-stone-500 uppercase">Assuntos Principais</h3>
+                        <p id="stat-total-subjects" class="text-4xl font-bold text-sky-700">0</p>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 md:p-6 rounded-lg shadow-md border border-stone-200">
+                    <h3 class="text-xl font-semibold text-stone-700 mb-4">Distribuição por Assuntos (Top 15)</h3>
+                    <p class="text-stone-600 mb-4">Este gráfico mostra os 15 assuntos principais mais frequentes no catálogo, com base na primeira categoria listada para cada livro. Ele oferece um resumo visual rápido dos temas dominantes em sua coleção.</p>
+                    <div class="chart-container">
+                        <canvas id="subjectsChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <section id="explorer">
+                <h2 class="text-2xl font-semibold text-stone-700 mb-4">Explorar Livros</h2>
+                
+                <div class="bg-white p-6 rounded-lg shadow-md border border-stone-200 mb-6">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="md:col-span-2">
+                            <label for="search-box" class="block text-sm font-medium text-stone-700 mb-1">Pesquisar por Título, Autor ou Palavra-chave</label>
+                            <input type="text" id="search-box" placeholder="Ex: Ziraldo, Folclore, Aventura..." class="w-full px-4 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        </div>
+                        <div>
+                            <label for="subject-filter" class="block text-sm font-medium text-stone-700 mb-1">Filtrar por Assunto Principal</label>
+                            <select id="subject-filter" class="w-full px-4 py-2 border border-stone-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+                                <option value="all">Todos os Assuntos</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <p id="filter-results-count" class="text-lg text-stone-600"></p>
+                </div>
+
+                <div id="book-gallery" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                </div>
+            </section>
+        </main>
+
+    </div>
+
+    <script>
+        const allBooks = [
+            { id: 1, title: "A Barraca do bolo (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Mônica", keywords: "" },
+            { id: 2, title: "A Ceia de Natal (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Magali, Natal", keywords: "" },
+            { id: 3, title: "A Dona do Morro do fedor (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Chico Bento", keywords: "" },
+            { id: 4, title: "A Mônica Ficou mais velha (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Mônica, Crescimento", keywords: "" },
+            { id: 5, title: "A volta da ameaça sem-Graça (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Mônica", keywords: "" },
+            { id: 6, title: "Almanaque do Cascão (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Cascão", keywords: "" },
+            { id: 7, title: "Almanaque do Cebolinha (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Cebolinha", keywords: "" },
+            { id: 8, title: "Almanaque do Chico Bento (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Chico Bento", keywords: "" },
+            { id: 9, title: "Almanaque da Mônica (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Mônica", keywords: "" },
+            { id: 10, title: "Amor de Virgulino, Lampião", author: "Luciana Savaget", notes: "", subject: "Cultura nordestina, História, Romance", keywords: "Lampião, cangaço, romance, história do Brasil" },
+            { id: 11, title: "Aniversario de Botas (Dora a aventureira)", author: "", notes: "", subject: "Aventura, Personagens", keywords: "Dora, aniversário, festa, desenho animado" },
+            { id: 12, title: "Artesão", author: "Walter Lara", notes: "", subject: "Profissões, Arte, Trabalho manual", keywords: "artesanato, profissão, criar, habilidade" },
+            { id: 13, title: "Artista que pintou um cavalo azul", author: "Eric Carle", notes: "", subject: "Arte, Criatividade, Imaginação", keywords: "arte, cores, imaginação, liberdade de expressão" },
+            { id: 14, title: "As Botinas do papai (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Chico Bento", keywords: "" },
+            { id: 15, title: "Barquinho", author: "Alina Perlman", notes: "", subject: "Aventura, Natureza, Meios de transporte", keywords: "barco, mar, viagem, aventura" },
+            { id: 16, title: "Biguatinga (Atele), Gaivota, Verdelha, Peru", author: "", notes: "", subject: "Animais, Aves, Natureza", keywords: "aves, fauna, natureza" },
+            { id: 17, title: "Bonequinho Doce", author: "Alaíde Lisboa de Oliveira", notes: "", subject: "Contos de fadas, Doçura", keywords: "doçura, amizade, contos" },
+            { id: 18, title: "Brincando com provérbios populares", author: "", notes: "", subject: "Folclore, Cultura popular, Linguagem", keywords: "provérbios, ditados populares, sabedoria" },
+            { id: 19, title: "Casaco de Papai", author: "Elena Ferrándiz", notes: "", subject: "Família, Afeto, Memórias", keywords: "pai, família, amor, lembranças" },
+            { id: 20, title: "Casamento da Bruxa Onilda", author: "R. Capdevila & E. Larreula", notes: "", subject: "Fantasia, Humor, Personagens", keywords: "bruxa, casamento, fantasia, diversão" },
+            { id: 21, title: "Casamento do Boitatá com a mula-sem-cabeça", author: "José Sauto", notes: "", subject: "Folclore brasileiro, Lendas, Poesia", keywords: "folclore, lendas, cultura popular, poesia" },
+            { id: 22, title: "Castelo dos Gatos", author: "Ioc Youanngot", notes: "", subject: "Animais, Fantasia, Aventura", keywords: "gatos, castelo, aventura" },
+            { id: 23, title: "Cavalinho Pimpão", author: "Fernando Lobo", notes: "", subject: "Animais, Brincadeiras, Aventura", keywords: "cavalo, brincar, amizade" },
+            { id: 24, title: "Confusão na redação (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Mônica", keywords: "" },
+            { id: 25, title: "Cozinha, uma andorinha", author: "Nadi Schvaad & Kosi", notes: "", subject: "Solidão, Amizade, Animais", keywords: "solidão, amizade, cooperação, aves" },
+            { id: 26, title: "Cuidado que o jardim é meu (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Mônica", keywords: "" },
+            { id: 27, title: "Culinária Francesa (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Magali, Culinária", keywords: "" },
+            { id: 28, title: "Davi e Golias", author: "", notes: "", subject: "Histórias bíblicas, Coragem", keywords: "Davi, Golias, fé, superação, Bíblia" },
+            { id: 29, title: "Davi de fugitivo a rei", author: "", notes: "", subject: "Histórias bíblicas, Jornada", keywords: "Davi, rei, perseguição, liderança, Bíblia" },
+            { id: 30, title: "De Braços Abertos (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Chico Bento", keywords: "" },
+            { id: 31, title: "De mão em mão", author: "Alcides Goulart", notes: "", subject: "Cooperação, Amizade, Valores", keywords: "cooperação, união, gentileza" },
+            { id: 32, title: "Dendeleão", author: "Stella Leonardos", notes: "", subject: "Natureza, Flores, Poesia", keywords: "dente-de-leão, natureza, poesia" },
+            { id: 33, title: "Dentro deste livro moram dois Crocodilos", author: "Claudia Souza", notes: "", subject: "Animais, Imaginação, Livros", keywords: "crocodilo, livro, imaginação, leitura" },
+            { id: 34, title: "Desconectados (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Cascão, Tecnologia", keywords: "" },
+            { id: 35, title: "Diário da Julieta 3", author: "Ziraldo", notes: "", subject: "Cotidiano, Amizade, Humor", keywords: "diário, Menino Maluquinho, infância" },
+            { id: 36, title: "Dia da Pátria", author: "", notes: "", subject: "Datas comemorativas, Civismo", keywords: "Brasil, independência, pátria, civismo" },
+            { id: 37, title: "Dia do Piquenique", author: "", notes: "", subject: "Lazer, Natureza, Amizade", keywords: "piquenique, amizade, comida, natureza" },
+            { id: 38, title: "Diferente como chanel", author: "Elizabeth Matthews", notes: "", subject: "Diferenças, Aceitação, Autoestima", keywords: "diferenças, aceitação, identidade" },
+            { id: 39, title: "Dinossauros", author: "", notes: "", subject: "Pré-história, Animais, Ciências", keywords: "dinossauros, paleontologia, extinção" },
+            { id: 40, title: "Dinotrux", author: "", notes: "", subject: "Aventura, Veículos, Dinossauros", keywords: "dinossauros, caminhões, amizade" },
+            { id: 41, title: "Discurso do Urso", author: "Julio Cortázar", notes: "", subject: "Reflexão, Sociedade, Natureza", keywords: "urso, cidade, perspectiva, filosofia" },
+            { id: 42, title: "Do que eu sou feito?", author: "", notes: "", subject: "Corpo humano, Ciências, Identidade", keywords: "corpo, ciência, autoconhecimento, perguntas" },
+            { id: 43, title: "Doutora Brinquedo", author: "", notes: "", subject: "Profissões, Cuidado, Brinquedos", keywords: "médica, brinquedos, cuidar, empatia" },
+            { id: 44, title: "Dragonball", author: "", notes: "", subject: "Aventura, Luta, Amizade", keywords: "mangá, anime, superpoderes, amizade" },
+            { id: 45, title: "Dumbo", author: "", notes: "Clássico da animação.", subject: "Superação, Diferenças, Amizade", keywords: "elefante, orelhas, voar, bullying, aceitação" },
+            { id: 46, title: "E Ai, Bicho?", author: "Luis Ernesto Lacombe", notes: "", subject: "Animais, Curiosidades, Diálogo", keywords: "animais, diálogo, curiosidades" },
+            { id: 47, title: "É Hora de acordar", author: "", notes: "", subject: "Rotina, Cotidiano, Manhã", keywords: "acordar, dia a dia, rotina" },
+            { id: 48, title: "E isso ali", author: "José Paulo Paes", notes: "", subject: "Poesia, Cotidiano, Humor", keywords: "poesia, observação, humor, cotidiano" },
+            { id: 49, title: "Elefante-marinho", author: "", notes: "", subject: "Animais, Mamíferos marinhos", keywords: "elefante-marinho, animais, mar, natureza" },
+            { id: 50, title: "Encontro com Portinari", author: "Rosane Acedo / Cecilia Araujo", notes: "", subject: "Arte, Pintura, Cultura brasileira", keywords: "Portinari, arte brasileira, biografia, pintura" },
+            { id: 51, title: "Esconde-esconde", author: "", notes: "", subject: "Brincadeiras, Amizade", keywords: "brincar, esconde-esconde, infância" },
+            { id: 52, title: "Espelho meu, Quem é mais feio que eu?", author: "", notes: "", subject: "Contos de fadas, Releitura, Autoestima", keywords: "contos de fadas, espelho, beleza, autoestima" },
+            { id: 53, title: "Eu e ele", author: "Walter Ono", notes: "", subject: "Amizade, Relacionamentos", keywords: "amizade, convivência, parceria" },
+            { id: 54, title: "Eu sou ... Tinker Bell", author: "", notes: "", subject: "Contos de fadas, Fantasia, Personagens", keywords: "Tinker Bell (Sininho), fadas, Peter Pan" },
+            { id: 55, title: "Eu Sou Redondo!", author: "Jack Pullam", notes: "", subject: "Formas geométricas, Autoconceito", keywords: "formas, círculo, identidade, matemática" },
+            { id: 56, title: "Eurico um urso de sorte", author: "Meco Simões G. Filho", notes: "", subject: "Sorte, Animais, Aventura", keywords: "urso, sorte, aventura" },
+            { id: 57, title: "Explore o curioso Mundo da Ciência", author: "", notes: "", subject: "Ciências, Descobertas, Curiosidades", keywords: "ciência, experimentos, curiosidades, aprender" },
+            { id: 58, title: "Fábulas de Esopo", author: "Zeneide Silva (Adaptação)", notes: "", subject: "Fábulas, Moral, Valores", keywords: "fábulas, lição de moral, animais falantes" },
+            { id: 59, title: "Fadas", author: "", notes: "", subject: "Fantasia, Magia, Seres encantados", keywords: "fadas, encantamento, magia, natureza" },
+            { id: 60, title: "Fadas Amigas (A festa da fada Lindy)", author: "", notes: "", subject: "Fantasia, Amizade, Festa", keywords: "fadas, amizade, festa, magia" },
+            { id: 61, title: "Fazenda (Mundo do Bebê)", author: "", notes: "Livro de pano.", subject: "Animais, Fazenda, Sensorial", keywords: "fazenda, animais, livro de pano, bebê" },
+            { id: 62, title: "Felicidade", author: "Carla Conceição Silva / A. Moreira Pinheiro / Sandra da Silva Lima", notes: "", subject: "Sentimentos, Bem-estar, Filosofia", keywords: "felicidade, emoções, alegria, o que é ser feliz" },
+            { id: 63, title: "Fernando Pessoa para Crianças", author: "Jakson", notes: "", subject: "Poesia, Literatura, Biografia", keywords: "Fernando Pessoa, poesia, heterônimos" },
+            { id: 64, title: "Filhotes (Toque e sinta)", author: "", notes: "Livro sensorial.", subject: "Animais, Filhotes, Sensorial", keywords: "filhotes, animais, toque, sensorial" },
+            { id: 65, title: "Flop (a história de um peixinho japonês)", author: "", notes: "", subject: "Animais, Superação, Diferenças", keywords: "peixe, superação, deficiência, aceitação" },
+            { id: 66, title: "Frozen - uma aventura Congelante", author: "", notes: "", subject: "Contos de fadas, Aventura, Família", keywords: "Frozen, irmãs, gelo, aventura" },
+            { id: 67, title: "Frozen - O Aniversario de Ana", author: "", notes: "", subject: "Contos de fadas, Festa, Família", keywords: "Frozen, aniversário, festa, amizade" },
+            { id: 68, title: "Gato pra cá, Rato pra lá", author: "Sylvia Orthof", notes: "", subject: "Animais, Perseguição, Humor", keywords: "gato, rato, brincadeira, opostos" },
+            { id: 69, title: "Gatinho", author: "", notes: "", subject: "Animais, Filhotes", keywords: "gato, animal de estimação, filhote" },
+            { id: 70, title: "Gerenuk", author: "", notes: "", subject: "Animais, Natureza, África", keywords: "gerenuk, antílope, animais africanos" },
+            { id: 71, title: "Gildo", author: "Silvana Rando", notes: "", subject: "Medo, Coragem, Superação", keywords: "medo, amizade, elefante, coragem" },
+            { id: 72, title: "Gigante de papelão (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Cascão", keywords: "" },
+            { id: 73, title: "Girafa", author: "", notes: "", subject: "Animais, Natureza, África", keywords: "girafa, animais africanos, savana" },
+            { id: 74, title: "Giros contos de encantar", author: "Mila Behrendt", notes: "", subject: "Contos de fadas, Encantamento", keywords: "contos, magia, fantasia" },
+            { id: 75, title: "Godofredo, O Peixe", author: "Noeli Schwaab & Cirlei Rossi", notes: "", subject: "Animais, Mar, Aventura", keywords: "peixe, vida marinha, aventura" },
+            { id: 76, title: "Goodnight Moon", author: "Margaret Wise Brown / Clement Hurd", notes: "Edição em inglês.", subject: "Rotina, Sono, Despedida", keywords: "boa noite, dormir, coelho, ritual do sono" },
+            { id: 77, title: "Gorilas", author: "", notes: "", subject: "Animais, Primatas, Natureza", keywords: "gorila, primatas, selva, animais" },
+            { id: 78, title: "Grão de milho", author: "Olalla González / Marc Taeger", notes: "", subject: "Contos acumulativos, Persistência", keywords: "conto popular, repetição, comida" },
+            { id: 79, title: "Guarda-chuva do vovô", author: "", notes: "", subject: "Família, Objetos, Memórias", keywords: "avô, família, chuva, proteção" },
+            { id: 80, title: "Hai-Quintal", author: "Mª Valéria Rezende", notes: "", subject: "Poesia (Haikai), Natureza, Cotidiano", keywords: "haikai, poesia, natureza, quintal" },
+            { id: 81, title: "História curtas e Binitas", author: "Sylvia Orthof", notes: "", subject: "Contos, Humor, Imaginação", keywords: "contos curtos, humor, criatividade" },
+            { id: 82, title: "História da Bíblia", author: "", notes: "", subject: "Histórias bíblicas, Religião", keywords: "Bíblia, religião, histórias, valores" },
+            { id: 83, title: "História da Tigela achada", author: "Tatiana Belinky", notes: "", subject: "Contos, Tradição, Valores", keywords: "contos populares, família, respeito" },
+            { id: 84, title: "Humildade Cinderela", author: "", notes: "", subject: "Contos de fadas, Valores", keywords: "humildade, Cinderela, virtudes" },
+            { id: 85, title: "Jabuti Sabido com macaco metido", author: "Ana Maria Machado", notes: "", subject: "Fábulas, Animais, Esperteza", keywords: "fábula, jabuti, macaco, folclore" },
+            { id: 86, title: "Jake Piratas da terra do Nunca", author: "", notes: "", subject: "Aventura, Piratas, Personagens", keywords: "piratas, tesouro, desenho animado" },
+            { id: 87, title: "Jardim (Dora a aventureira)", author: "", notes: "", subject: "Natureza, Exploração", keywords: "jardim, plantas, Dora, descoberta" },
+            { id: 88, title: "Jesus (O maior heroi de Todos)", author: "", notes: "", subject: "Histórias bíblicas, Religião", keywords: "Jesus, herói, fé, valores" },
+            { id: 89, title: "Jesus joão e Mª", author: "", notes: "", subject: "Histórias bíblicas, Religião", keywords: "Jesus, João Batista, Maria, Bíblia" },
+            { id: 90, title: "João e o Pé de feijão", author: "", notes: "Clássico conto de fadas.", subject: "Contos de fadas, Aventura, Coragem", keywords: "aventura, coragem, fantasia, clássicos" },
+            { id: 91, title: "João preste atenção", author: "", notes: "", subject: "Comportamento, Atenção", keywords: "atenção, aprendizado, comportamento" },
+            { id: 92, title: "João-de-barro", author: "Nede Simões de Mattos / Suzana Facchini Granato", notes: "", subject: "Animais, Aves, Natureza", keywords: "joão-de-barro, pássaros, construção, natureza" },
+            { id: 93, title: "Joana no trem", author: "Kathrin Schärer", notes: "", subject: "Viagem, Aventura, Meios de transporte", keywords: "trem, viagem, descoberta" },
+            { id: 94, title: "Jogo da parlenda", author: "Heloisa Prieto", notes: "", subject: "Folclore, Brincadeiras, Linguagem", keywords: "parlendas, folclore, rimas, cultura popular" },
+            { id: 95, title: "Jota Quinho de sapato Novo!", author: "", notes: "", subject: "Sapatos, Cotidiano, Rimas", keywords: "sapatos, novo, rimas" },
+            { id: 96, title: "Juca brasileiro Aágua é a vida", author: "Patrícia Secco", notes: "", subject: "Meio ambiente, Água, Sustentabilidade", keywords: "água, ecologia, conscientização, natureza" },
+            { id: 97, title: "Juca lambisca", author: "Francisco Cândido Xavier e Waldo Vieira", notes: "", subject: "Comportamento, Valores", keywords: "valores, espiritualidade, comportamento" },
+            { id: 98, title: "Juju, a Ararinha Azul (Tainá e os guardiões da amazônia)", author: "", notes: "", subject: "Animais, Meio ambiente, Aventura", keywords: "ararinha-azul, Amazônia, preservação" },
+            { id: 99, title: "Júlia a Tanajura", author: "Naiara Mattar de Araújo", notes: "", subject: "Insetos, Natureza, Animais", keywords: "formiga, tanajura, insetos" },
+            { id: 100, title: "Juninho, o Mandão", author: "Regina Lucia Pires Nemer", notes: "", subject: "Comportamento, Liderança", keywords: "mandar, liderança, amizade, convivência" },
+            { id: 101, title: "Juquinha vai acampar", author: "", notes: "", subject: "Aventura, Natureza, Acampamento", keywords: "acampar, natureza, amigos, aventura" },
+            { id: 102, title: "Lá vai o Rui...", author: "Sonia Rosa", notes: "", subject: "Cotidiano, Personagens", keywords: "dia a dia, rotina, personagens" },
+            { id: 103, title: "Lá Vem história", author: "Heloisa Prieto", notes: "", subject: "Contos, Narração, Imaginação", keywords: "histórias, contação, fantasia" },
+            { id: 104, title: "Larousse Enciclopedia", author: "", notes: "", subject: "Conhecimentos gerais, Pesquisa", keywords: "enciclopédia, referência, conhecimento" },
+            { id: 105, title: "Leão", author: "Mª Gertrudes", notes: "", subject: "Animais, Natureza", keywords: "leão, animais selvagens, savana" },
+            { id: 106, title: "Leão com dor de dente Não ha quem aguente", author: "Etna Larcerda", notes: "", subject: "Animais, Saúde, Humor", keywords: "dente, dor, humor, animais" },
+            { id: 107, title: "Ledazeda", author: "Mahyra Costivelli", notes: "", subject: "Poesia, Sentimentos", keywords: "Poesia, sentimentos, reflexão" },
+            { id: 108, title: "Lendas do Folclore Popular", author: "Beto Brito", notes: "", subject: "Folclore brasileiro, Lendas", keywords: "folclore, lendas, cultura popular, Brasil" },
+            { id: 109, title: "Lino", author: "Andre Neves", notes: "", subject: "Sentimentos, Monstro, Amizade", keywords: "monstro, amizade, sentimentos, aceitação" },
+            { id: 110, title: "Lito", author: "Vanessa Alexandre", notes: "", subject: "Sentimentos, Cotidiano", keywords: "Sentimentos, cotidiano, autoconhecimento" },
+            { id: 111, title: "Livro", author: "", notes: "", subject: "Leitura, Livros, Conhecimento", keywords: "livro, leitura, imaginação" },
+            { id: 112, title: "Livro da avó", author: "", notes: "", subject: "Família, Memórias, Afeto", keywords: "avó, família, lembranças, amor" },
+            { id: 113, title: "Livro de Bambi", author: "", notes: "Clássico da animação.", subject: "Animais, Natureza, Amadurecimento", keywords: "amizade, ciclo da vida, floresta, clássicos" },
+            { id: 114, title: "Livro de Música das Crianças", author: "Elisa Squillace", notes: "", subject: "Música, Aprendizagem, Arte", keywords: "música, instrumentos, canções" },
+            { id: 115, title: "Livro dos Nãos do Menino marquinhos", author: "", notes: "", subject: "Comportamento, Limites, Educação", keywords: "não, limites, birra, educação" },
+            { id: 116, title: "Livro extravagante e outros poemas", author: "José Jorge Letria", notes: "", subject: "Poesia, Humor, Criatividade", keywords: "poesia, nonsense, imaginação" },
+            { id: 117, title: "Lobisomem", author: "Coleção Itaú", notes: "", subject: "Folclore brasileiro, Lendas", keywords: "lobisomem, folclore, lendas, mistério" },
+            { id: 118, title: "Lola, a Coruja que perdeu o pio?", author: "", notes: "", subject: "Animais, Sons, Perda", keywords: "coruja, som, perda, ajuda" },
+            { id: 119, title: "Lômico", author: "Mª Gertrudes", notes: "", subject: "Humor, Personagens", keywords: "Humor, personagens, aventura" },
+            { id: 120, title: "Macacada", author: "Maurício Veneza", notes: "", subject: "Animais, Humor, Coletivo", keywords: "macaco, grupo, diversão" },
+            { id: 121, title: "Macaquinho", author: "Ronaldo Simões Coelho", notes: "", subject: "Animais, Família", keywords: "macaco, filhote, natureza" },
+            { id: 122, title: "Mamãe, você me Ama?", author: "", notes: "", subject: "Família, Amor, Afeto", keywords: "mãe, amor, família, segurança" },
+            { id: 123, title: "Mamíferos, A Ovelhinha Lóli", author: "", notes: "", subject: "Animais, Mamíferos, Ciências", keywords: "mamíferos, ovelha, características" },
+            { id: 124, title: "Mancha, A menina maldesenhada", author: "", notes: "", subject: "Arte, Criatividade, Autoestima", keywords: "desenho, aceitação, criatividade" },
+            { id: 125, title: "Mapa de Sonhos", author: "Uri Shulevitz", notes: "", subject: "Sonhos, Viagem, Imaginação", keywords: "sonhos, mapa, jornada, imaginação" },
+            { id: 126, title: "Margarida", author: "André Neves", notes: "", subject: "Flores, Natureza, Sentimentos", keywords: "flor, sentimentos, beleza, natureza" },
+            { id: 127, title: "Mar de Angela", author: "Sonia Rosa", notes: "", subject: "Mar, Sentimentos, Poesia", keywords: "mar, sentimentos, saudade" },
+            { id: 128, title: "Mar e outras coisas de que Também me lembro", author: "Monica Gutierrez Serna", notes: "", subject: "Memórias, Natureza, Sentimentos", keywords: "mar, lembranças, poesia" },
+            { id: 129, title: "Maria de Explicação", author: "Adriana Falcão", notes: "", subject: "Sentimentos, Definições, Poesia", keywords: "sentimentos, palavras, dicionário poético" },
+            { id: 130, title: "Maria, a origem da mandioca", author: "Lenda guarani", notes: "", subject: "Lendas indígenas, Cultura", keywords: "lenda, mandioca, cultura indígena, origem" },
+            { id: 131, title: "Marina e Makolelê", author: "Gilles Eduar", notes: "", subject: "Cultura africana, Amizade", keywords: "África, amizade, cultura, dança" },
+            { id: 132, title: "Marimbondo do quilombo", author: "Heloisa Pires Lima", notes: "", subject: "História do Brasil, Cultura afro-brasileira", keywords: "quilombo, história, cultura, resistência" },
+            { id: 133, title: "Mário que não é de Andrade", author: "Luciana Sandroni", notes: "", subject: "Literatura, Homenagem, Biografia", keywords: "Mário de Andrade, modernismo, literatura" },
+            { id: 134, title: "Maya e Setou", author: "Lara Meana e Maria Pascual de la Torre", notes: "", subject: "Culturas diferentes, Amizade", keywords: "amizade, diversidade cultural, viagem" },
+            { id: 135, title: "Menino do Mato", author: "Manoel de Barros", notes: "", subject: "Poesia, Natureza, Infância", keywords: "poesia, natureza, infância, simplicidade" },
+            { id: 136, title: "Menino e a rolinha", author: "", notes: "", subject: "Animais, Amizade, Natureza", keywords: "menino, pássaro, amizade, liberdade" },
+            { id: 137, title: "Menino Jesus e os Doutores", author: "", notes: "", subject: "Histórias bíblicas, Religião", keywords: "Jesus, infância, sabedoria, Bíblia" },
+            { id: 138, title: "Menino Maluquinho", author: "Ziraldo", notes: "Clássico da literatura infantil brasileira.", subject: "Infância, Brincadeiras, Amizade", keywords: "infância, criatividade, amizade, clássicos" },
+            { id: 139, title: "Menino, seu avô e a arvore da vida", author: "José Bortolini", notes: "", subject: "Família, Natureza, Ciclo da vida", keywords: "avô, neto, árvore, vida, gerações" },
+            { id: 140, title: "Meu Corpo", author: "", notes: "", subject: "Corpo humano, Ciências, Autoconhecimento", keywords: "corpo, saúde, partes do corpo, ciência" },
+            { id: 141, title: "Meu Dente caiu!", author: "Virgina de Assis Viana", notes: "", subject: "Fases da vida, Corpo humano", keywords: "dente de leite, crescimento, infância" },
+            { id: 142, title: "Meu livro de Histórias Bíblicas", author: "", notes: "", subject: "Histórias bíblicas, Religião", keywords: "Bíblia, histórias, valores, fé" },
+            { id: 143, title: "Meu livro encantado Fadas", author: "", notes: "", subject: "Fantasia, Fadas, Magia", keywords: "fadas, magia, encantamento" },
+            { id: 144, title: "Meu poema atana o rabo", author: "Almir correia", notes: "", subject: "Poesia, Animais, Humor", keywords: "poesia, rima, humor, animais" },
+            { id: 145, title: "Meu primeiro Amor...", author: "", notes: "", subject: "Sentimentos, Adolescência", keywords: "primeiro amor, sentimentos, romance" },
+            { id: 146, title: "Meu primeiro Contos de Fadas", author: "", notes: "", subject: "Contos de fadas, Leitura inicial", keywords: "contos clássicos, fantasia, leitura" },
+            { id: 147, title: "Mico Maceco", author: "Ana Maria Machado e Claudius", notes: "", subject: "Animais, Humor, Repetição", keywords: "macaco, repetição, humor, clássicos" },
+            { id: 148, title: "Mil ideias para Criar e se divertir", author: "", notes: "", subject: "Criatividade, Brincadeiras, Faça você mesmo", keywords: "criar, brincar, atividades, imaginação" },
+            { id: 149, title: "Minha primeira Flauta Doce", author: "", notes: "", subject: "Música, Aprendizagem", keywords: "flauta, música, instrumento, aprender" },
+            { id: 150, title: "Miraculous (Ladybug/Lady Wifi/O jogador)", author: "", notes: "", subject: "Aventura, Super-heróis", keywords: "super-heróis, Paris, amizade, desenho animado" },
+            { id: 151, title: "Mirradinho", author: "Conceil Corrêa da Silva/Nye Ribeiro", notes: "", subject: "Amizade, Natureza", keywords: "Amizade, natureza, aceitação" },
+            { id: 152, title: "Mogli (O menino lobo)", author: "", notes: "Clássico da literatura.", subject: "Aventura, Natureza, Identidade", keywords: "selva, animais, amizade, pertencimento" },
+            { id: 153, title: "Monstro de Frankenstein (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Mônica, Terror", keywords: "" },
+            { id: 154, title: "Motos Coração de Campeão", author: "", notes: "", subject: "Esportes, Superação, Veículos", keywords: "moto, corrida, campeão, velocidade" },
+            { id: 155, title: "Motos Estrada Sem fim", author: "", notes: "", subject: "Aventura, Viagem, Veículos", keywords: "moto, estrada, viagem, liberdade" },
+            { id: 156, title: "Mundo Cão", author: "Silvana e Menezes", notes: "", subject: "Animais, Cotidiano, Sociedade", keywords: "cachorro, sociedade, comportamento animal" },
+            { id: 157, title: "Mundo encantado das fadas", author: "Maggie Bateson/Louise Comfort", notes: "", subject: "Fantasia, Fadas, Magia", keywords: "fadas, magia, natureza, encantamento" },
+            { id: 158, title: "Mundinho", author: "Ingrid Biesemeyer Bellinghausen", notes: "", subject: "Meio ambiente, Cidadania", keywords: "planeta, cuidar, natureza, sustentabilidade" },
+            { id: 159, title: "Mundo dos Animais (Vários)", author: "", notes: "Coleção sobre a fauna mundial.", subject: "Animais, Natureza, Ciências", keywords: "fauna, extinção, biomas, curiosidades animais" },
+            { id: 160, title: "Mundo dos Dinossauros", author: "", notes: "", subject: "Pré-história, Dinossauros, Ciências", keywords: "dinossauros, paleontologia, história" },
+            { id: 161, title: "Musica para Criança", author: "", notes: "", subject: "Música, Canções, Ritmo", keywords: "música, cantar, dançar, infância" },
+            { id: 162, title: "Não Existe dor gostosa", author: "Ricardo Azevedo", notes: "", subject: "Sentimentos, Reflexão, Poesia", keywords: "dor, sentimentos, poesia, reflexão" },
+            { id: 163, title: "Não é fácil, pequeno esquilo", author: "Elisa Ramón/Rosa Osuna", notes: "", subject: "Desafios, Superação, Animais", keywords: "esquilo, dificuldade, perseverança" },
+            { id: 164, title: "Não quero usar Óculos", author: "Carla Maia de Almeida e Ana Létrua", notes: "", subject: "Saúde, Aceitação, Diferenças", keywords: "óculos, visão, aceitação, autoimagem" },
+            { id: 165, title: "Não se esqueçam da rosa!", author: "Giselda Laporta Nicolelis", notes: "", subject: "Meio ambiente, Memória, Natureza", keywords: "rosa, natureza, lembrar, cuidar" },
+            { id: 166, title: "No fundo do Mar (A pequena Sereia)", author: "", notes: "", subject: "Contos de fadas, Mar", keywords: "pequena sereia, fundo do mar, fantasia" },
+            { id: 167, title: "No mundo dos Sonhos", author: "Luis Hu Rivas", notes: "", subject: "Sonhos, Natureza, Valores", keywords: "sonhos, amizade, amor, natureza" },
+            { id: 168, title: "No reino da lagartolândia", author: "Patrícia Senna", notes: "", subject: "Animais, Fantasia, Aventura", keywords: "lagarto, reino, aventura" },
+            { id: 169, title: "Nossos sentimentos", author: "Julieta Rocha", notes: "", subject: "Sentimentos, Emoções", keywords: "emoções, sentimentos, autoconhecimento" },
+            { id: 170, title: "Números escreve & Apaga", author: "", notes: "", subject: "Matemática, Aprendizagem", keywords: "números, aprender a escrever, matemática" },
+            { id: 171, title: "O Burro e o Sal", author: "Coleção Lua de Papel", notes: "", subject: "Fábulas, Lições de vida", keywords: "esperteza, aprendizado, fábulas" },
+            { id: 172, title: "O Cachorro, O menino", author: "Simone Bibian", notes: "", subject: "Animais, Amizade, Lealdade", keywords: "cachorro, menino, amizade, companheirismo" },
+            { id: 173, title: "O Filho Pródigo", author: "Lydenio Barreto de Menezes", notes: "", subject: "Histórias bíblicas, Valores", keywords: "perdão, família, arrependimento" },
+            { id: 174, title: "O Gato Maluco", author: "Sonia Junqueira", notes: "", subject: "Animais, Humor, Aventura", keywords: "gato, diversão, comportamento animal" },
+            { id: 175, title: "O Gatinho mimoso", author: "", notes: "", subject: "Animais, Comportamento", keywords: "gato, carinho, animais de estimação" },
+            { id: 176, title: "O Garotão", author: "Pedro Bloch", notes: "", subject: "Crescimento, Comportamento", keywords: "crescer, adolescência, comportamento" },
+            { id: 177, title: "O Gigante mais elegante da Cidade", author: "Julia Donaldson / Axel Scheffler", notes: "", subject: "Gentileza, Aparência, Valores", keywords: "gigante, gentileza, ajudar, roupas" },
+            { id: 178, title: "O Leão e o Rato", author: "", notes: "Fábula clássica.", subject: "Fábulas, Gratidão, Ajuda", keywords: "gratidão, ajuda mútua, fábula, animais" },
+            { id: 179, title: "O Leão que aprendeu a lição", author: "", notes: "", subject: "Comportamento, Aprendizado", keywords: "aprender, lição, comportamento, valores" },
+            { id: 180, title: "O Mágico de OZ", author: "L. Frank Baum", notes: "", subject: "Clássicos da literatura, Fantasia", keywords: "amizade, coragem, jornada, autoconhecimento" },
+            { id: 181, title: "O mais belo livro das pirâmides", author: "", notes: "", subject: "História, Curiosidades", keywords: "Egito, pirâmides, história antiga" },
+            { id: 182, title: "O Mundinho da Paz", author: "Ingrid Biesemeyer Bellinghausen", notes: "", subject: "Valores, Convivência", keywords: "paz, respeito, união, cidadania" },
+            { id: 183, title: "O Oceano (um livro de abas!)", author: "", notes: "", subject: "Natureza, Mar, Descobertas", keywords: "oceano, vida marinha, livro interativo" },
+            { id: 184, title: "O Pássaro que fazia as Pessoas felizes", author: "", notes: "", subject: "Felicidade, Bondade, Natureza", keywords: "felicidade, pássaro, gentileza" },
+            { id: 185, title: "O Pato e o Sapo", author: "Sonia Junqueira", notes: "", subject: "Animais, Amizade", keywords: "amizade, diferenças, convivência" },
+            { id: 186, title: "O Patinho Feio", author: "Hans Christian Andersen", notes: "Existem várias edições e adaptações.", subject: "Contos de fadas, Aceitação", keywords: "aceitação, bullying, identidade, superação" },
+            { id: 187, title: "O Patinho Quá-Quá", author: "", notes: "", subject: "Animais, Sons, Brincadeiras", keywords: "pato, som dos animais, brincar" },
+            { id: 188, title: "O Pão do céu o Maior e o Menor", author: "", notes: "", subject: "Histórias bíblicas, Valores", keywords: "fé, milagre, partilha, religião" },
+            { id: 189, title: "O Papagaio que Falava latim", author: "Tieloy", notes: "", subject: "Animais, Humor, Linguagem", keywords: "papagaio, latim, humor, comunicação" },
+            { id: 190, title: "O Pequeno Príncipe", author: "Antoine de Saint-Exupéry", notes: "Clássico da literatura mundial.", subject: "Filosofia, Amizade, Sentido da vida", keywords: "amizade, amor, perda, valores, essência" },
+            { id: 191, title: "O Pequeno Polegar", author: "", notes: "Clássico conto de fadas.", subject: "Contos de fadas, Aventura", keywords: "esperteza, coragem, contos clássicos" },
+            { id: 192, title: "O Pequeno Rei e o parque Real", author: "", notes: "", subject: "Realeza, Aventura", keywords: "rei, parque, natureza" },
+            { id: 193, title: "O Picapau Amarelo", author: "Monteiro Lobato", notes: "", subject: "Clássicos da literatura, Fantasia", keywords: "Sítio do Picapau Amarelo, fantasia, aventura" },
+            { id: 194, title: "O Poeta e o passarinho", author: "Ricardo Viveiros", notes: "", subject: "Poesia, Natureza, Sensibilidade", keywords: "poesia, amizade, liberdade, animais" },
+            { id: 195, title: "O Príncipe", author: "Mª Gertrudes", notes: "", subject: "Contos de fadas, Realeza", keywords: "príncipe, realeza, contos" },
+            { id: 196, title: "O que há na Selva?", author: "Giles Andreae/David Wojtowycz", notes: "", subject: "Animais, Selva, Descobertas", keywords: "selva, animais, diversidade, natureza" },
+            { id: 197, title: "O que seu Ruffle diz sobre você", author: "", notes: "", subject: "Animais, Comunicação", keywords: "cachorro, comunicação animal, comportamento" },
+            { id: 198, title: "O Rato", author: "Noeli Swaab & Cirlei Rossi", notes: "", subject: "Animais, Cotidiano", keywords: "rato, animais, dia a dia" },
+            { id: 199, title: "O Rei Leão", author: "", notes: "Clássico da animação.", subject: "Jornada do herói, Família", keywords: "ciclo da vida, responsabilidade, amizade" },
+            { id: 200, title: "O rei Artur e os Cavaleiros da Távola Redonda", author: "Sir Thomas Malory", notes: "", subject: "Lendas, Aventura, Idade Média", keywords: "Rei Artur, cavaleiros, lenda, honra" },
+            { id: 201, title: "O Rizinho do castelo Perdido", author: "Mauricio de Sousa / Ziraldo", notes: "", subject: "Aventura, Fantasia", keywords: "castelo, aventura, amizade" },
+            { id: 202, title: "O Sanduíche da Maricota", author: "Avelino Guedes", notes: "", subject: "Animais, Comida, Partilha", keywords: "sanduíche, partilha, amizade, animais" },
+            { id: 203, title: "O Sapateiro e os Duendes", author: "Mauricio de Sousa", notes: "", subject: "Contos de fadas, Bondade, Ajuda", keywords: "bondade, recompensa, trabalho, magia" },
+            { id: 204, title: "O Sapatinho divertido", author: "Jack Tickle", notes: "", subject: "Sapatos, Brincadeiras, Humor", keywords: "sapato, diversão, brincar" },
+            { id: 205, title: "O Segredo da Casa Amarela", author: "Giselda Laporta Nicolelis", notes: "", subject: "Mistério, Aventura, Amizade", keywords: "segredo, mistério, investigação, amizade" },
+            { id: 206, title: "O Segredo de Cinderela", author: "", notes: "", subject: "Contos de fadas, Segredos", keywords: "Cinderela, segredos, princesa, fantasia" },
+            { id: 207, title: "O Sonho de Beto", author: "", notes: "", subject: "Sonhos, Imaginação", keywords: "sonhos, objetivos, perseverança" },
+            { id: 208, title: "O Soldadinho de Chumbo", author: "", notes: "Clássico conto de fadas.", subject: "Contos de fadas, Amor, Superação", keywords: "perseverança, amor, brinquedos, clássicos" },
+            { id: 209, title: "O Tamanho do meu Sonho", author: "Przemyslaw Wechterowicz", notes: "", subject: "Sonhos, Autoconhecimento", keywords: "sonhos, imaginação, perspectiva" },
+            { id: 210, title: "O Tatu Venâncio", author: "", notes: "", subject: "Animais, Folclore brasileiro", keywords: "tatu, animais brasileiros, natureza" },
+            { id: 211, title: "O Tesouro do Pirata", author: "", notes: "", subject: "Aventura, Piratas", keywords: "pirata, tesouro, mapa, aventura" },
+            { id: 212, title: "Odisseia", author: "Homero / Adaptação Anna Mª Machado", notes: "", subject: "Mitologia grega, Aventura, Épico", keywords: "Odisseu, Grécia, mitologia, jornada" },
+            { id: 213, title: "Odisseia Ambiental", author: "Emmanuel Souto", notes: "", subject: "Meio ambiente, Sustentabilidade", keywords: "ecologia, aventura, conscientização" },
+            { id: 214, title: "OI Carol!", author: "Wanderley Figueiredo", notes: "", subject: "Comunicação, Amizade", keywords: "amizade, diálogo, cotidiano" },
+            { id: 215, title: "Onça-Pintada", author: "Guto Lins", notes: "", subject: "Animais, Fauna brasileira", keywords: "onça-pintada, animais brasileiros, natureza" },
+            { id: 216, title: "Onde está Reflekta? Miraculous", author: "", notes: "", subject: "Aventura, Personagens", keywords: "super-heróis, mistério, desenho animado" },
+            { id: 217, title: "Onde está Wally? A grande caça aos Quadros", author: "Martin Handford", notes: "", subject: "Brincadeiras, Percepção visual, Arte", keywords: "procurar e achar, Wally, arte, atenção" },
+            { id: 218, title: "Os Aristogatas", author: "", notes: "Clássico da animação.", subject: "Animais, Aventura, Música", keywords: "gatos, aventura, Paris, amizade" },
+            { id: 219, title: "Os Bichos (Coleção)", author: "", notes: "Série de livros sobre animais.", subject: "Animais, Natureza, Ciências", keywords: "fauna, ecossistemas, vida selvagem" },
+            { id: 220, title: "Os desafios de Kaito", author: "Assis Brasil", notes: "", subject: "Aventura, Superação", keywords: "desafios, cultura japonesa, coragem" },
+            { id: 221, title: "Os Dez Mandamentos", author: "", notes: "", subject: "Histórias bíblicas, Valores", keywords: "regras, valores, religião" },
+            { id: 222, title: "Os Dois Namorados", author: "Cezar Braga Said", notes: "", subject: "Relacionamentos, Sentimentos", keywords: "amor, namoro, amizade" },
+            { id: 223, title: "Os Filhos do Governador (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Mônica", keywords: "" },
+            { id: 224, title: "Os Jetsons (A maquina Voadora)", author: "", notes: "", subject: "Futuro, Tecnologia, Família", keywords: "ficção científica, família, invenções" },
+            { id: 225, title: "Os lusíadas", author: "Luís de Camões", notes: "Adaptação para o público infantil.", subject: "Clássicos da literatura, História", keywords: "navegações, Portugal, épico, história" },
+            { id: 226, title: "Os Opostos / Os Amigos Os Opostos", author: "", notes: "", subject: "Conceitos, Aprendizagem", keywords: "opostos, conceitos básicos, amizade" },
+            { id: 227, title: "Os Porquês do Coração", author: "Conceil Corrêa da Silva / Nye Ribeiro", notes: "", subject: "Sentimentos, Curiosidade", keywords: "emoções, perguntas, coração, sentimentos" },
+            { id: 228, title: "Os Sons da minha Casa", author: "", notes: "", subject: "Cotidiano, Sons, Percepção", keywords: "sons, casa, dia a dia, percepção sensorial" },
+            { id: 229, title: "Os três Porquinhos", author: "", notes: "Clássico conto de fadas.", subject: "Contos de fadas, Planejamento", keywords: "planejamento, esforço, segurança, clássicos" },
+            { id: 230, title: "Os Zebras e os poucas-Sombras", author: "Júlio Emílio Braz", notes: "", subject: "Mistério, Aventura", keywords: "zebra, sombras, investigação" },
+            { id: 231, title: "Palácio da primeira princesa Sereia", author: "Nick Denchfield", notes: "", subject: "Fantasia, Sereias, Livro interativo", keywords: "sereia, palácio, pop-up, magia" },
+            { id: 232, title: "Palácio Encantado das fadas donas de Honra", author: "", notes: "", subject: "Fantasia, Fadas, Livro interativo", keywords: "fadas, palácio, pop-up, magia" },
+            { id: 233, title: "Paddington", author: "Michael Bond", notes: "", subject: "Animais, Aventura, Cultura", keywords: "urso, Londres, família, boas maneiras" },
+            { id: 234, title: "Panda-Gigante", author: "", notes: "", subject: "Animais, Natureza", keywords: "panda, animais, China, conservação" },
+            { id: 235, title: "Papagaio", author: "", notes: "", subject: "Animais, Aves", keywords: "papagaio, animais de estimação, aves" },
+            { id: 236, title: "Papai!", author: "Philippe Corentin", notes: "", subject: "Família, Relacionamento", keywords: "pai e filho, família, cotidiano" },
+            { id: 237, title: "Papo de Sapato", author: "Pedro Bandeira / Ziraldo", notes: "", subject: "Humor, Cotidiano", keywords: "sapatos, objetos, criatividade" },
+            { id: 238, title: "Para que Serve um livro?", author: "Chloé Legeay", notes: "", subject: "Livros, Leitura, Imaginação", keywords: "leitura, importância do livro, conhecimento" },
+            { id: 239, title: "Patati Patatá (As cores de alegas)", author: "", notes: "", subject: "Cores, Aprendizagem", keywords: "palhaços, cores, música, alegria" },
+            { id: 240, title: "Patinho feio Pato! Coelho!", author: "Amy Krouse Rosenthal / Tom Lichtenheld", notes: "", subject: "Identidade, Humor, Animais", keywords: "identidade, confusão, animais, humor" },
+            { id: 241, title: "Pedro Pinguim", author: "", notes: "", subject: "Animais, Aventura", keywords: "pinguim, frio, amizade" },
+            { id: 242, title: "Pedro vira porco-espinho", author: "Janaína Tokitaka", notes: "", subject: "Sentimentos, Comportamento", keywords: "raiva, birra, emoções, sentimentos" },
+            { id: 243, title: "Peppa (Meu natal)", author: "", notes: "", subject: "Datas comemorativas, Família", keywords: "Natal, família, desenho animado" },
+            { id: 244, title: "Pequeno Computador ensina A Contar", author: "", notes: "", subject: "Números, Aprendizagem", keywords: "matemática, contar, tecnologia" },
+            { id: 245, title: "Pequenos Poemas para Pequenos", author: "", notes: "", subject: "Poesia, Infância", keywords: "poesia, rimas, sensibilidade" },
+            { id: 246, title: "Pimpim no jardim", author: "Edna Perugine Nahum", notes: "", subject: "Natureza, Descobertas", keywords: "jardim, animais, exploração" },
+            { id: 247, title: "Pinóquio", author: "Carlo Collodi", notes: "Existem várias edições e adaptações.", subject: "Contos de fadas, Valores", keywords: "mentira, honestidade, consequência, clássicos" },
+            { id: 248, title: "Pipo", author: "Julio Cezar Pereira", notes: "", subject: "Aventura, Personagens", keywords: "Aventura, personagens, fantasia" },
+            { id: 249, title: "Pizuca e os bichos vira-latas", author: "Miguel de Almeida", notes: "", subject: "Animais, Adoção, Amizade", keywords: "animais de rua, adoção responsável, amizade" },
+            { id: 250, title: "Plantas", author: "", notes: "", subject: "Natureza, Ciências", keywords: "botânica, plantas, meio ambiente" },
+            { id: 251, title: "Pluto, Cadê você?!", author: "", notes: "", subject: "Animais, Amizade, Mistério", keywords: "cachorro, busca, amizade, Disney" },
+            { id: 252, title: "Pocahontas", author: "", notes: "Clássico da animação.", subject: "História, Cultura, Respeito", keywords: "nativos americanos, natureza, respeito às diferenças" },
+            { id: 253, title: "Pocoyo (Diversão na praia / Hora de Brincar!)", author: "", notes: "", subject: "Cotidiano, Brincadeiras", keywords: "amizade, descobertas, brincar, dia a dia" },
+            { id: 254, title: "Poesia na Varanda", author: "Sonia Junqueira", notes: "", subject: "Poesia, Cotidiano", keywords: "poesia, dia a dia, observação" },
+            { id: 255, title: "Por que minha oca não tem perna?", author: "Jonny Vaughan", notes: "", subject: "Curiosidade, Povos indígenas", keywords: "cultura indígena, moradia, perguntas" },
+            { id: 256, title: "Porquinho", author: "", notes: "", subject: "Animais, Fazenda", keywords: "porco, animais de estimação, fazenda" },
+            { id: 257, title: "Prato feito", author: "Guto Lins", notes: "", subject: "Alimentação, Cotidiano", keywords: "comida, alimentação saudável, dia a dia" },
+            { id: 258, title: "Princesas (Vestindo minhas amigas)", author: "", notes: "", subject: "Contos de fadas, Brincadeiras", keywords: "princesas, moda, amizade" },
+            { id: 259, title: "Princesinha Sofia", author: "", notes: "", subject: "Realeza, Aprendizado", keywords: "amizade, valores, ser princesa" },
+            { id: 260, title: "Quando eu comecei a Crescer", author: "Ruth Rocha", notes: "", subject: "Crescimento, Fases da vida", keywords: "crescer, infância, mudanças" },
+            { id: 261, title: "Quando eu era pequena", author: "Adélia Prado", notes: "", subject: "Memórias, Infância, Poesia", keywords: "infância, lembranças, família, poesia" },
+            { id: 262, title: "Quase de Verdade", author: "Clarice Lispector", notes: "", subject: "Imaginação, Fantasia", keywords: "imaginação, realidade, fantasia" },
+            { id: 263, title: "Quase tudo na Arca de Noé", author: "Leo Cunha", notes: "", subject: "Poesia, Animais, Humor", keywords: "arca de Noé, animais, rimas, humor" },
+            { id: 264, title: "Que confusão fazia a Cabritinha", author: "Adalci Melo", notes: "", subject: "Animais, Comportamento", keywords: "animais, confusão, humor" },
+            { id: 265, title: "Que grande Aventura", author: "Yee Hsuan Huang", notes: "", subject: "Aventura, Descobertas", keywords: "aventura, exploração, coragem" },
+            { id: 266, title: "Que Mistério", author: "Mary França e Eliardo França", notes: "", subject: "Mistério, Investigação", keywords: "mistério, suspense, descoberta" },
+            { id: 267, title: "Quebra cabeça", author: "Mirna Pinsky", notes: "", subject: "Brincadeiras, Desafios", keywords: "quebra-cabeça, raciocínio, lógica" },
+            { id: 268, title: "Quem brinca com Caipora acaba encaiperado", author: "", notes: "", subject: "Folclore brasileiro, Lendas", keywords: "folclore, caipora, lendas, natureza" },
+            { id: 269, title: "Quem diria, Lagartista virar artista!", author: "Regina Lúcia", notes: "", subject: "Talentos, Superação, Animais", keywords: "arte, talento, autoconfiança, vocação" },
+            { id: 270, title: "Quem tem medo de tempestade?", author: "Fanny Joly / Jean-Noel Rochut", notes: "", subject: "Medo, Superação, Clima", keywords: "medo, tempestade, coragem, acolhimento" },
+            { id: 271, title: "Quero Meu Ninho", author: "Doro", notes: "", subject: "Animais, Lar, Família", keywords: "ninho, casa, família, busca" },
+            { id: 272, title: "Quero ver a mamãe!", author: "Sonia Vanzelly", notes: "", subject: "Família, Amor materno", keywords: "mãe, família, saudade, amor" },
+            { id: 273, title: "Rabito e Rabião", author: "Maria Monteiro Cardoso", notes: "", subject: "Animais, Amizade", keywords: "amizade, convivência, animais" },
+            { id: 274, title: "Rapunzel", author: "Irmãos Grimm", notes: "Clássico conto de fadas.", subject: "Contos de fadas, Aventura", keywords: "contos clássicos, princesa, coragem" },
+            { id: 275, title: "Raposo Andava Sozinho...", author: "Barbara Reid", notes: "", subject: "Solidão, Amizade", keywords: "solidão, amizade, animais" },
+            { id: 276, title: "Reginaldo, o pintinho Curioso", author: "", notes: "", subject: "Animais, Curiosidade", keywords: "curiosidade, descobertas, animais, aventura" },
+            { id: 277, title: "Reinações de Narizinho", author: "Monteiro Lobato", notes: "", subject: "Clássicos da literatura, Fantasia", keywords: "Sítio do Picapau Amarelo, fantasia, folclore" },
+            { id: 278, title: "Relatos de Adolescente", author: "Terezinha de Jesus", notes: "", subject: "Adolescência, Fases da vida", keywords: "adolescência, sentimentos, crescimento" },
+            { id: 279, title: "Revolução no formigueiro", author: "Nye Ribeiro", notes: "", subject: "Trabalho em equipe, Sociedade", keywords: "organização, sociedade, formigas, coletividade" },
+            { id: 280, title: "Rio de Janeiro a cidade maravilhosa", author: "Norma Nogueira Guimarães", notes: "", subject: "Cidades, Geografia, Cultura", keywords: "Rio de Janeiro, cultura, pontos turísticos" },
+            { id: 281, title: "Roger Mello (cavalhadas Romeu e a girafa)", author: "Roger Mello", notes: "", subject: "Cultura popular, Festas", keywords: "folclore, cavalhadas, festas brasileiras" },
+            { id: 282, title: "Salada de letrinhas", author: "Maria Amélia Camargo", notes: "", subject: "Alfabetização, Letras", keywords: "alfabeto, letras, brincadeiras, aprendizado" },
+            { id: 283, title: "Soma", author: "Ann Montague-Smith", notes: "", subject: "Matemática, Conceitos", keywords: "adição, matemática, aprendizagem" },
+            { id: 284, title: "Sonho real", author: "Lius Dell", notes: "", subject: "Sonhos, Fantasia", keywords: "sonhos, realidade, imaginação" },
+            { id: 285, title: "Superfofos (Amigos do Zoológico)", author: "", notes: "", subject: "Animais, Amizade", keywords: "zoológico, animais, amizade" },
+            { id: 286, title: "Um ursinho Bilu pra chamar de seu (Gibi)", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Turma da Mônica, Magali", keywords: "" },
+            { id: 287, title: "A arvore e a fonte", author: "Tatiana Belinky", notes: "", subject: "Conto, Natureza, Lição de vida", keywords: "árvore, fonte, água, amizade, ecologia" },
+            { id: 288, title: "A harpa e a galinha", author: "Eiji Otsuka", notes: "", subject: "Conto de fadas, Releitura", keywords: "harpa mágica, galinha dos ovos de ouro, ganância, contos" },
+            { id: 289, title: "A lenda das três árvores", author: "Várias adaptações", notes: "", subject: "História bíblica, Fé, Valores", keywords: "árvores, Jesus, cruz, esperança, lenda" },
+            { id: 290, title: "A revolta dos pequenos", author: "Luiz Carlos Neves", notes: "", subject: "Comportamento, Infância, Justiça", keywords: "crianças, revolta, regras, igualdade" },
+            { id: 291, title: "A semente da verdade", author: "Coleção Itaú", notes: "", subject: "Valores, Honestidade, Caráter", keywords: "rei, semente, verdade, honestidade" },
+            { id: 292, title: "Água", author: "Ruth Rocha", notes: "", subject: "Meio ambiente, Ciências, Natureza", keywords: "água, importância, ciclo da água, ecologia" },
+            { id: 293, title: "Anúncio no jornal", author: "Eva Furnari", notes: "", subject: "Humor, Comunicação, Cotidiano", keywords: "jornal, anúncio, procura, comunicação" },
+            { id: 294, title: "As casas que fugiram de casa", author: "Regina Otero / Regina Rennó", notes: "", subject: "Imaginação, Aventura, Cidade", keywords: "casas, fuga, aventura, liberdade" },
+            { id: 295, title: "As descobertas de Claudio", author: "Elza Beatriz", notes: "", subject: "Cotidiano, Curiosidade, Infância", keywords: "descobertas, curiosidade, aprendizado" },
+            { id: 296, title: "Bom dia todas as cores", author: "Ruth Rocha", notes: "", subject: "Sentimentos, Cores, Identidade", keywords: "camaleão, cores, aceitação, diferenças" },
+            { id: 297, title: "Clifford e seus latidos", author: "Norman Bridwell", notes: "", subject: "Animais, Amizade, Aventura", keywords: "Clifford (cachorro gigante), amizade, aventura" },
+            { id: 298, title: "Coleção gato e rato", author: "Maria de Lourdes Krieger", notes: "", subject: "Animais, Amizade, Opostos", keywords: "gato, rato, perseguição, amizade" },
+            { id: 299, title: "Com os pés na cabeça do rei", author: "Lygia Bojunga", notes: "", subject: "Fantasia, Realeza, Poder", keywords: "rei, imaginação, fantasia, questionamento" },
+            { id: 300, title: "Conto de escola", author: "Machado de Assis", notes: "Conto clássico da literatura brasileira.", subject: "Conto clássico, Literatura brasileira, Moral", keywords: "escola, disciplina, amizade, conto" },
+            { id: 301, title: "Criança como eu", author: "Barnabas Kindersley", notes: "", subject: "Culturas, Diversidade, Cotidiano", keywords: "crianças do mundo, diversidade cultural, vida" },
+            { id: 302, title: "Currupaco Papaco", author: "Nye Ribeiro / Conceil Corrêa da Silva", notes: "", subject: "Folclore, Brincadeiras, Rimas", keywords: "Currupaco Papaco, folclore, rimas, cultura" },
+            { id: 303, title: "Dona Lua vai casar", author: "Cristina Marques", notes: "", subject: "Fantasia, Natureza, Casamento", keywords: "Lua, casamento, lendas, fantasia" },
+            { id: 304, title: "Filhote de trem", author: "Lúcia Hiratsuka", notes: "", subject: "Meios de transporte, Natureza, Infância", keywords: "trem, viagem, aventura, natureza" },
+            { id: 305, title: "Folia de feijão", author: "Célia Catunda e Kiko Mistrorigo", notes: "", subject: "Alimentação, Cultura, Música", keywords: "feijão, comida, culinária, brincadeiras" },
+            { id: 306, title: "Gigantes belgas", author: "Tônio do Carmo", notes: "", subject: "Cultura, Fantasia, Gigantes", keywords: "gigantes, Bélgica, lendas, fantasia" },
+            { id: 307, title: "História de maricota", author: "Maria Célia de Lima", notes: "", subject: "Animais, Comida, Rimas", keywords: "Maricota, animais, culinária, rimas" },
+            { id: 308, title: "Lenda dos milagres do amor", author: "Várias adaptações", notes: "", subject: "Amor, Lenda, Valores", keywords: "milagre, amor, fé, lendas" },
+            { id: 309, title: "Malaquias o macaco cismado", author: "", notes: "", subject: "Animais, Comportamento, Humor", keywords: "macaco, cismar, animais" },
+            { id: 310, title: "Malandragens de um urubu", author: "", notes: "", subject: "Animais, Esperteza, Fábulas", keywords: "urubu, malandragem, fábulas" },
+            { id: 311, title: "Marte invade a Terra", author: "Mauricio de Sousa", notes: "Turma da Mônica", subject: "Quadrinhos, Ficção Científica, Humor", keywords: "Turma da Mônica, Marte, ET, Gibi" },
+            { id: 312, title: "O astronalta Konsolanto", author: "Ana Lúcia Merege", notes: "", subject: "Ficção Científica, Sentimentos", keywords: "astronauta, consolo, espaço, sentimentos" },
+            { id: 313, title: "O caminho", author: "João Anzanello Carrascoza", notes: "", subject: "Reflexão, Jornada, Vida", keywords: "caminho, vida, escolhas, reflexão" },
+            { id: 314, title: "O Coronel e o Barbeiro", author: "Guto Lins", notes: "", subject: "Profissões, Cotidiano, Humor", keywords: "coronel, barbeiro, humor, cotidiano" },
+            { id: 315, title: "O credor incompassivo", author: "", notes: "Parábola bíblica.", subject: "Histórias bíblicas, Perdão, Valores", keywords: "parábola, perdão, justiça, Bíblia" },
+            { id: 316, title: "O mundo inteiro", author: "João Guimarães Rosa", notes: "", subject: "Poesia, Natureza, Sentimentos", keywords: "mundo, natureza, poesia, contemplação" },
+            { id: 317, title: "O mocinho, a mocinha e o vento bandido", author: "Sônia Barros", notes: "", subject: "Aventura, Fantasia, Clima", keywords: "vento, aventura, perseguição" },
+            { id: 318, title: "O menino e o jasmim", author: "", notes: "", subject: "Natureza, Sentimentos", keywords: "jasmim, flor, natureza, delicadeza" },
+            { id: 319, title: "Omo-obá: Histórias de Princesas", author: "Kiusam de Oliveira", notes: "", subject: "Cultura afro-brasileira, Princesas, Identidade", keywords: "princesas africanas, Omo-obá, identidade, representatividade" },
+            { id: 320, title: "O Pequeno Mozart", author: "", notes: "", subject: "Música, Biografia, Clássicos", keywords: "Mozart, música clássica, infância, biografia" },
+            { id: 321, title: "O rei cansado", author: "", notes: "", subject: "Realeza, Comportamento, Humor", keywords: "rei, cansaço, tédio, humor" },
+            { id: 322, title: "O Reino dos Céus para os pequenos e humildes", author: "", notes: "", subject: "Religião, Valores", keywords: "Reino de Deus, humildade, Bíblia" },
+            { id: 323, title: "O segredo do Curumim", author: "", notes: "Lenda indígena.", subject: "Lendas indígenas, Natureza", keywords: "Curumim, segredo, cultura indígena" },
+            { id: 324, title: "O Espírito", author: "Ziraldo", notes: "", subject: "Sentimentos, Espiritualidade, Reflexão", keywords: "espírito, alma, sentimentos, filosofia" },
+            { id: 325, title: "Passarinho Rafa", author: "Marisa de Carvalho Dias", notes: "", subject: "Animais, Liberdade, Natureza", keywords: "pássaro, liberdade, natureza" },
+            { id: 326, title: "Peixe é peixe", author: "Leo Lionni", notes: "", subject: "Amizade, Identidade, Diferenças", keywords: "peixes, identidade, diversidade" },
+            { id: 327, title: "Perdido e não perdido achado e não achado", author: "Marisa de Carvalho Dias", notes: "", subject: "Busca, Encontro, Valores", keywords: "perder, achar, sentimentos" },
+            { id: 328, title: "Planeta Terra: Nossa Casa", author: "", notes: "", subject: "Meio ambiente, Geografia, Ecologia", keywords: "Terra, casa, natureza, sustentabilidade" },
+            { id: 329, title: "Proezas do Menino Jesus", author: "", notes: "", subject: "Histórias bíblicas, Religião", keywords: "Jesus, infância, milagres, Bíblia" },
+            { id: 330, title: "Quando meu pai perdeu o emprego", author: "Ricardo Azevedo", notes: "", subject: "Família, Sentimentos, Economia", keywords: "desemprego, família, superação" },
+            { id: 331, title: "Reinações de Narizinho", author: "Monteiro Lobato", notes: "Já existe na linha 277.", subject: "Clássicos da literatura, Fantasia, Folclore", keywords: "Sítio do Picapau Amarelo, fantasia, folclore" },
+            { id: 332, title: "Rizzi a bonequinha preta", author: "Eny Miranda", notes: "", subject: "Identidade, Representatividade, Valores", keywords: "boneca negra, representatividade, autoestima" },
+            { id: 333, title: "Sapo vira rei vira sapo", author: "", notes: "", subject: "Contos de fadas, Humor", keywords: "sapo, rei, transformação, humor" },
+            { id: 334, title: "Saber perder", author: "Ricardo Azevedo", notes: "", subject: "Valores, Comportamento, Esportes", keywords: "perder, aprender, superação, frustração" },
+            { id: 335, title: "Scada and me", author: "", notes: "", subject: "Animais, Aventura, Amizade", keywords: "Scada, cachorro, amizade" },
+            { id: 336, title: "Tião das Selvas", author: "", notes: "", subject: "Aventura, Natureza, Identidade", keywords: "selva, Tarzan, aventura" },
+            { id: 337, title: "Tudo tem hora", author: "Tatiana Belinky", notes: "", subject: "Rotina, Tempo, Organização", keywords: "tempo, hora, rotina, organização" },
+            { id: 338, title: "Um caso para Mister X", author: "", notes: "", subject: "Mistério, Investigação", keywords: "detetive, mistério, investigação" },
+            { id: 339, title: "Uma luzinha chamada amor", author: "", notes: "", subject: "Sentimentos, Valores", keywords: "amor, luz, esperança" },
+            { id: 40, title: "Uma páscoa diferente", author: "", notes: "", subject: "Datas comemorativas, Valores", keywords: "Páscoa, família, tradição" },
+            { id: 341, title: "Zé Prequeté", author: "", notes: "", subject: "Personagens, Cotidiano, Rimas", keywords: "Zé Prequeté, humor, rimas" }
+        ];
+
+        const bookGallery = document.getElementById('book-gallery');
+        const searchBox = document.getElementById('search-box');
+        const subjectFilter = document.getElementById('subject-filter');
+        const resultsCount = document.getElementById('filter-results-count');
+
+        const statTotalBooks = document.getElementById('stat-total-books');
+        const statTotalAuthors = document.getElementById('stat-total-authors');
+        const statTotalSubjects = document.getElementById('stat-total-subjects');
+
+        let uniqueAuthors = new Set();
+        let subjectCounts = {};
+        let mainSubjects = new Set(['all']);
+
+        function getShortSubject(subjectString) {
+            if (!subjectString) return 'Sem Assunto';
+            return subjectString.split(',')[0].trim();
+        }
+
+        function processData() {
+            allBooks.forEach(book => {
+                if (book.author) {
+                    uniqueAuthors.add(book.author.split('/')[0].trim());
+                }
+                
+                const mainSubject = getShortSubject(book.subject);
+                mainSubjects.add(mainSubject);
+                subjectCounts[mainSubject] = (subjectCounts[mainSubject] || 0) + 1;
+            });
+
+            statTotalBooks.textContent = allBooks.length;
+            statTotalAuthors.textContent = uniqueAuthors.size;
+            statTotalSubjects.textContent = mainSubjects.size - 1; 
+
+            const sortedSubjects = Array.from(mainSubjects).filter(s => s !== 'all').sort();
+            sortedSubjects.forEach(subject => {
+                const option = document.createElement('option');
+                option.value = subject;
+                option.textContent = `${subject} (${subjectCounts[subject]})`;
+                subjectFilter.appendChild(option);
+            });
+        }
+
+        function renderBookCards(booksToRender) {
+            bookGallery.innerHTML = '';
+            if (booksToRender.length === 0) {
+                bookGallery.innerHTML = '<p class="text-stone-600 col-span-full text-center">Nenhum livro encontrado com os filtros aplicados.</p>';
+                return;
+            }
+
+            booksToRender.forEach(book => {
+                const card = document.createElement('div');
+                card.className = 'bg-white p-5 rounded-lg shadow-md border border-stone-200 flex flex-col justify-between';
+                card.innerHTML = `
+                    <div>
+                        <h4 class="text-lg font-semibold text-sky-800 mb-2">${book.title}</h4>
+                        <p class="text-sm text-stone-700 mb-1"><strong>Autor(a):</strong> ${book.author || 'Não informado'}</p>
+                        <p class="text-sm text-stone-700 mb-1"><strong>Assunto:</strong> ${book.subject || 'Não informado'}</p>
+                        ${book.keywords ? `<p class="text-sm text-stone-700 mt-2"><strong>Palavras-chave:</strong> <span class="italic">${book.keywords}</span></p>` : ''}
+                    </div>
+                    ${book.notes ? `<div class="mt-4 pt-3 border-t border-stone-200"><p class="text-xs text-stone-500 font-medium"><strong>Obs:</strong> ${book.notes}</p></div>` : ''}
+                `;
+                bookGallery.appendChild(card);
+            });
+        }
+
+        function updateFilterCount(count) {
+            resultsCount.textContent = `Exibindo ${count} de ${allBooks.length} livros.`;
+        }
+
+        function filterBooks() {
+            const searchTerm = searchBox.value.toLowerCase();
+            const selectedSubject = subjectFilter.value;
+
+            const filteredBooks = allBooks.filter(book => {
+                const matchesSearch = (
+                    book.title.toLowerCase().includes(searchTerm) ||
+                    book.author.toLowerCase().includes(searchTerm) ||
+                    book.keywords.toLowerCase().includes(searchTerm) ||
+                    book.subject.toLowerCase().includes(searchTerm)
+                );
+                
+                const matchesSubject = (
+                    selectedSubject === 'all' ||
+                    getShortSubject(book.subject) === selectedSubject
+                );
+
+                return matchesSearch && matchesSubject;
+            });
+
+            renderBookCards(filteredBooks);
+            updateFilterCount(filteredBooks.length);
+        }
+
+        function initChart() {
+            const sortedSubjectCounts = Object.entries(subjectCounts)
+                .sort(([,a],[,b]) => b - a)
+                .slice(0, 15);
+
+            const chartLabels = sortedSubjectCounts.map(item => item[0]);
+            const chartData = sortedSubjectCounts.map(item => item[1]);
+
+            const ctx = document.getElementById('subjectsChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: chartLabels,
+                    datasets: [{
+                        label: 'Nº de Livros',
+                        data: chartData,
+                        backgroundColor: 'rgba(56, 189, 248, 0.6)', 
+                        borderColor: 'rgba(56, 189, 248, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ` ${context.raw} livros`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Quantidade de Livros'
+                            }
+                        },
+                        y: {
+                            ticks: {
+                                autoSkip: false,
+                                callback: function(value, index, values) {
+                                    const label = this.getLabelForValue(value);
+                                    return label.length > 25 ? label.substring(0, 25) + '...' : label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            processData();
+            initChart();
+            renderBookCards(allBooks);
+            updateFilterCount(allBooks.length);
+
+            searchBox.addEventListener('input', filterBooks);
+            subjectFilter.addEventListener('change', filterBooks);
+        });
+
+    </script>
+</body>
+</html>
